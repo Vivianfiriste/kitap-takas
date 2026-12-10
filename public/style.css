@@ -641,3 +641,65 @@ summary {
     animation: none !important;
   }
 }
+
+body.dark {
+  --ink: #e5e7eb;
+  --muted: #a3afbf;
+  --bg: #111827;
+  --card: #1f2937;
+  --line: #374151;
+  --brand: #34b99a;
+  --brand-dark: #24977c;
+  --brand-light: #173f38;
+}
+
+body.dark header,
+body.dark footer {
+  background: var(--card);
+  color: var(--ink);
+}
+
+body.dark .card a,
+body.dark .list > li,
+body.dark .narrow,
+body.dark .search,
+body.dark details,
+body.dark .step,
+body.dark .pager a {
+  background: var(--card);
+  color: var(--ink);
+  border-color: var(--line);
+}
+
+body.dark input,
+body.dark select,
+body.dark textarea {
+  background: #111827;
+  color: var(--ink);
+  border-color: var(--line);
+}
+
+body.dark input:focus,
+body.dark select:focus,
+body.dark textarea:focus {
+  background: #1f2937;
+}
+
+body.dark .ownership-confirm {
+  background: #1e293b;
+  border-color: #475569;
+  color: var(--ink);
+}
+
+body.dark .badge {
+  background: #374151;
+  color: #e5e7eb;
+}
+
+body.dark .badge.open,
+body.dark .badge.completed,
+body.dark .badge.accepted {
+  background: #14532d;
+  color: #bbf7d0;
+}
+

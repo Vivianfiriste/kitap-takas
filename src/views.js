@@ -88,68 +88,134 @@ const badge = (s) =>
 
 // GENEL SAYFA TASARIMI
 
-export function layout({ title, user, body, error, notice }) {
-  return '<!doctype html>' + html`
-    <html lang="tr">
+const TRANSLATIONS = {
+  'İlanlar':'Listings','İlan aç':'Create listing','Hesabım':'My account','Yönetim':'Admin',
+  'Çıkış':'Log out','Giriş':'Log in','Kayıt ol':'Sign up','Abdullah Gül Üniversitesi öğrencileri için kitap takası.':'Book exchange for Abdullah Gül University students.',
+  'Üniversitenin resmî uygulaması değildir.':'This is not an official university application.',
+  'Takasa açık kitaplar':'Available books','Kitap veya yazar ara':'Search book or author','Ara':'Search',
+  'Açık':'Open','Takasta':'Reserved','Tamamlandı':'Completed','İptal':'Cancelled',
+  'Bekliyor':'Pending','Kabul edildi':'Accepted','Reddedildi':'Rejected','Geri çekildi':'Withdrawn',
+  'Devam ediyor':'In progress','Sorun bildirildi':'Problem reported',
+  'Kitap adı':'Book title','Yazar':'Author','Durumu':'Condition','Seçin':'Select',
+  'Yeni gibi':'Like new','İyi':'Good','Notlu / çizili':'Annotated / highlighted','Yıpranmış':'Worn',
+  'Açıklama (isteğe bağlı)':'Description (optional)',
+  'Karşılığında istediğin kitaplar (isteğe bağlı)':'Books wanted in exchange (optional)',
+  'İlanı yayınla':'Publish listing','Okuma kitabı':'Reading book','Diğer (ders kitabı, dergi, sözlük vb.)':'Other (textbook, magazine, dictionary, etc.)',
+  'Kitabımı karşılıksız bağış olarak sunuyorum.':'I confirm that I am donating this book free of charge.',
+  'Bağış':'Donation','Takas':'Exchange','Bağışı talep et':'Claim donation',
+  'Teslimat binası':'Drop-off building','Talep et':'Claim','Teklif ver':'Make an offer',
+  'Teklif gönder':'Send offer','Tekliflerin':'Your offers','Gelen teklifler':'Received offers',
+  'Kabul et':'Accept','Reddet':'Reject','Geri çek':'Withdraw','İlanı kaldır':'Remove listing',
+  'Takasların':'Your exchanges','İlanların':'Your listings','Verdiğin teklifler':'Offers sent',
+  'Şifre değiştir':'Change password','Mevcut şifre':'Current password','Yeni şifre':'New password',
+  'Şifreyi değiştir':'Change password','Kitabımı bıraktım':'I dropped off the book',
+  'Kitabı aldım':'I picked up the book','Sorun bildir':'Report a problem',
+  'Sıradaki adımın':'Your next step','Kitap türü':'Book category',
+  'Koyu / açık tema':'Dark / light theme','Dil':'Language','TR':'TR','EN':'EN',
+  'Tema':'Theme','İlan sahibi':'Listing owner',
+  'Hesabın oluşturuldu.':'Your account has been created.',
+  'İlanın yayınlandı.':'Your listing has been published.',
+  'Teklifin gönderildi.':'Your offer has been sent.',
+  'Teklif kabul edildi. Kutular ayrıldı.':'Offer accepted. Boxes have been reserved.',
+  'İşlem kaydedildi.':'The action has been saved.',
+  'Şifren değişti. Yeni şifrenle giriş yap.':'Your password changed. Please log in again.',
+  'Henüz açık ilan yok. İlk ilanı sen aç.':'There are no open listings yet. Create the first one.',
+  'Aramana uyan açık ilan yok.':'No open listings match your search.',
+  'İlan sahibi:':'Listing owner:',
+  'İstediği:':'Wants:',
+  'Takas yapmak istediğin bina':'Building for the exchange',
+  'Bina seçin':'Select a building',
+  'İlan aç':'Create a listing',
+  'Bağış talebin alındı. Teslimat bilgilerin hazır.':'Your donation claim is registered. Delivery details are ready.',
+  'Bağış ilanlarına takas teklifi gönderilemez.':'Exchange offers cannot be sent for donation listings.',
+  'Bu ilan artık teklife açık değil.':'This listing is no longer open for offers.',
+  'Kendi ilanına teklif veremezsin.':'You cannot make an offer on your own listing.',
+  'Bu ilanda zaten bekleyen bir teklifin var.':'You already have a pending offer on this listing.',
+  'Henüz teklif gelmedi.':'No offers yet.',
+  'Henüz takasın yok.':'You have no exchanges yet.',
+  'İlanın yok.':'You have no listings.',
+  'Teklif vermek için giriş yap':'Log in to make an offer',
+  'Bağışı talep etmek için giriş yap':'Log in to claim this donation',
+  'Bağış işlemlerin':'Your donation claims',
+  'Henüz bağış işlemin yok.':'You have no donation claims yet.',
+  'Bağışı yapan kişi kitabı kutuya bırakmadan teslim alınamaz.':'The book cannot be collected before the donor drops it off.',
+  'Bağışı yapan kişinin kitabı kutuya bırakması bekleniyor.':'Waiting for the donor to drop off the book.',
+  'Kitap teslim alındı olarak işaretlendiğinde işlem tamamlanacak.':'The process will complete once the book is marked as collected.',
+  'Kitabı belirtilen kutuya bırak.':'Drop the book in the assigned box.',
+  'Kitap kutuda. Teslim alabilirsin.':'The book is in the box. You can collect it.',
+  'Bağış teslimat adımı':'Donation delivery step',
+  'Bağışı yapan:':'Donor:',
+  'Bağışı talep eden:':'Claimed by:',
+  'Kitabı kutuya bıraktım':'I dropped off the book',
+  'Bağışı talep et':'Claim donation',
+  'Yönetici inceliyor.':'An administrator is reviewing this issue.',
+  'Hesap oluştur':'Create account',
+  'Giriş yap':'Log in',
+  'Şifreni unuttuysan yöneticiye başvur.':'If you forgot your password, contact an administrator.',
+  'Hesabın yok mu?':'Don’t have an account?',
+  'E-posta adresin yalnızca takas yaptığın kişiye':'Your email address is only shown to the person you exchange with',
+  've yöneticilere gösterilir.':'and to administrators.',
+  'İlanı kaldır':'Remove listing',
+  'Takası iptal et':'Cancel exchange',
+  'Sorun açıklaması':'Problem description',
+  'Yöneticiye bildir':'Report to administrator',
+  'Açık takaslar':'Open exchanges',
+  'Açık bağış işlemi yok.':'No open donation claims.',
+  'Kullanıcılar':'Users','Kutular':'Boxes'
+};
+function translateMarkup(markup, lang) {
+  if (lang !== 'en') return markup;
+  let out = String(markup);
+  for (const [tr, en] of Object.entries(TRANSLATIONS)) {
+    out = out.split(tr).join(en);
+  }
+  return out;
+}
+
+export function layout({ title, user, lang: cookieLang, body, error, notice }) {
+  const lang = user?.language_preference || cookieLang || 'tr';
+  const result = '<!doctype html>' + html`
+    <html lang="${lang}">
       <head>
         <meta charset="utf-8">
-        <meta
-          name="viewport"
-          content="width=device-width, initial-scale=1"
-        >
+        <meta name="viewport" content="width=device-width, initial-scale=1">
         <title>${title} · Kitap Takas</title>
         <link rel="stylesheet" href="/style.css">
+        <script src="/app.js" defer></script>
       </head>
-
       <body>
         <header>
           <a class="brand" href="/">Kitap<b>Takas</b></a>
-
           <nav>
             <a href="/">İlanlar</a>
-
             ${user ? html`
               <a href="/ilan/yeni">İlan aç</a>
               <a href="/hesabim">Hesabım</a>
-
-              ${user.is_admin
-                ? html`<a href="/yonetim">Yönetim</a>`
-                : ''}
-
+              ${user.is_admin ? html`<a href="/yonetim">Yönetim</a>` : ''}
               <form method="post" action="/cikis">
-                <input
-                  type="hidden"
-                  name="_csrf"
-                  value="${user.csrf}"
-                >
+                <input type="hidden" name="_csrf" value="${user.csrf}">
                 <button class="link">Çıkış</button>
               </form>
-            ` : html`
-              <a href="/giris">Giriş</a>
-              <a href="/kayit">Kayıt ol</a>
-            `}
+            ` : html`<a href="/giris">Giriş</a><a href="/kayit">Kayıt ol</a>`}
+            <form method="post" action="/dil" class="language-form">
+              <input type="hidden" name="_csrf" value="${user?.csrf}">
+              <input type="hidden" name="next" value="${typeof body === 'string' ? '/' : '/'}">
+              <button class="language-button ${lang === 'tr' ? 'selected' : ''}" name="language" value="tr" aria-label="Türkçe">TR</button>
+              <button class="language-button ${lang === 'en' ? 'selected' : ''}" name="language" value="en" aria-label="English">EN</button>
+            </form>
+            <button type="button" id="theme-toggle" class="theme-toggle" aria-label="Toggle dark mode">◐</button>
           </nav>
         </header>
-
         <main>
-          ${error
-            ? html`<p class="alert error" role="alert">${error}</p>`
-            : ''}
-
-          ${notice
-            ? html`<p class="alert ok" role="status">${notice}</p>`
-            : ''}
-
+          ${error ? html`<p class="alert error" role="alert">${error}</p>` : ''}
+          ${notice ? html`<p class="alert ok" role="status">${notice}</p>` : ''}
           ${body}
         </main>
-
-        <footer>
-          Abdullah Gül Üniversitesi öğrencileri için kitap takası.
-          Üniversitenin resmî uygulaması değildir.
-        </footer>
+        <footer>Abdullah Gül Üniversitesi öğrencileri için kitap takası. Üniversitenin resmî uygulaması değildir.</footer>
       </body>
     </html>
   `;
+  return new Safe(translateMarkup(String(result), lang));
 }
 
 // FORM YARDIMCILARI
@@ -315,6 +381,10 @@ export function homePage({ listings, q, page, hasNext }) {
         ${listings.map((l) => html`
           <li class="card">
             <a href="/ilan/${l.id}">
+              <span class="listing-type ${l.listing_type === 'donation' ? 'donation' : 'exchange'}">
+                ${l.listing_type === 'donation' ? 'Bağış' : 'Takas'}
+              </span>
+              <span class="category-tag">${l.book_category === 'other' ? 'Diğer' : 'Okuma kitabı'}</span>
               <h2>${l.title}</h2>
 
               <p>${l.author}</p>
@@ -361,6 +431,13 @@ export const newListingPage = (user, v) => html`
     ${form(user, '/ilan/yeni', html`
       ${bookInputs(v)}
 
+      <label>Kitap türü
+        <select name="book_category" required>
+          <option value="reading" ${v.book_category !== 'other' ? new Safe('selected') : ''}>Okuma kitabı</option>
+          <option value="other" ${v.book_category === 'other' ? new Safe('selected') : ''}>Diğer (ders kitabı, dergi, sözlük vb.)</option>
+        </select>
+      </label>
+
       ${area('Açıklama (isteğe bağlı)', 'description', v, 1000)}
 
       ${field(
@@ -373,7 +450,33 @@ export const newListingPage = (user, v) => html`
         }
       )}
 
-      <button>İlanı yayınla</button>
+      
+<label class="donation-confirm">
+  <input
+    type="checkbox"
+    name="donation_confirmed"
+    value="1"
+    ${v.donation_confirmed === '1' ? new Safe('checked') : ''}
+    >
+    Kitabımı karşılıksız bağış olarak sunuyorum.
+  </label>
+
+  <p class="muted">
+    Bu kutuyu işaretlerseniz ilanınız bağış ilanı olur ve takas teklifi alamaz.
+  </p>
+
+  <label class="ownership-confirm">
+    <input
+      type="checkbox"
+      name="listing_consent"
+      value="1"
+      required
+    >
+    Kitabımı uygulamaya yükleyerek takas veya bağış amacıyla sunmayı, işlem tamamlandığında kitabın mülkiyetini alıcıya devretmeyi ve teslimat koşullarını kabul ediyorum.
+  </label>
+
+  <button>İlanı yayınla</button>
+
     `)}
   </section>
 `;
@@ -385,6 +488,7 @@ export function listingPage({
   listing: l,
   offers,
   swapId,
+  donationId,
   v
 }) {
   const mine = user?.id === l.owner_id;
@@ -398,6 +502,8 @@ export function listingPage({
   return html`
     <article>
       <h1>${l.title} ${badge(l.status)}</h1>
+      <p><span class="listing-type ${l.listing_type === 'donation' ? 'donation' : 'exchange'}">${l.listing_type === 'donation' ? 'Bağış' : 'Takas'}</span>
+      <span class="category-tag">${l.book_category === 'other' ? 'Diğer' : 'Okuma kitabı'}</span></p>
 
       <p class="lead">${l.author}</p>
 
@@ -500,47 +606,65 @@ export function listingPage({
       <p class="empty">Henüz teklif gelmedi.</p>
     ` : ''}
 
-    ${l.status !== 'open' || mine || myPending
+    ${l.status !== 'open' || mine || myPending || donationId
       ? ''
       : !user
-        ? html`
-          <p>
-            <a class="btn" href="/giris?next=/ilan/${l.id}">
-              Teklif vermek için giriş yap
-            </a>
-          </p>
-        `
-        : html`
-          <section class="narrow">
-            <h2>Takas teklifi ver</h2>
-
-            <p class="muted">
-              Karşılığında vereceğin kitabı yaz.
-              İlan sahibi kabul ederse takas başlar.
-            </p>
-
-            ${form(user, `/ilan/${l.id}/teklif`, html`
-              ${bookInputs(v)}
-
-              ${buildingInput(v)}
-
-              <p class="muted">
-                Teklif kabul edilirse seçtiğin binada
-                iki uygun kutu ayrılır.
-              </p>
-
-              ${area(
-                'Mesaj (isteğe bağlı)',
-                'message',
-                v,
-                500
-              )}
-
-              <button>Teklifi gönder</button>
-            `)}
-          </section>
-        `}
+        ? html`<p><a class="btn" href="/giris?next=/ilan/${l.id}">${l.listing_type === 'donation' ? 'Bağışı talep etmek için giriş yap' : 'Teklif vermek için giriş yap'}</a></p>`
+        : l.listing_type === 'donation'
+          ? html`
+            <section class="narrow">
+              <h2>Bağışı talep et</h2>
+              <p class="muted">Bağış karşılıksızdır. Talebin onaylandığında kitap seçtiğin binadaki kutuya bırakılır.</p>
+              ${form(user, `/ilan/${l.id}/bagis-talep`, html`
+                ${buildingInput(v)}
+                <button class="donation-button">Bağışı talep et</button>
+              `)}
+            </section>
+          `
+          : html`
+            <section class="narrow">
+              <h2>Takas teklifi ver</h2>
+              <p class="muted">Karşılığında vereceğin kitabı yaz. İlan sahibi kabul ederse takas başlar.</p>
+              ${form(user, `/ilan/${l.id}/teklif`, html`
+                ${bookInputs(v)}
+                ${buildingInput(v)}
+                <p class="muted">Teklif kabul edilirse seçtiğin binada iki uygun kutu ayrılır.</p>
+                ${area('Mesaj (isteğe bağlı)', 'message', v, 500)}
+                <button>Teklifi gönder</button>
+              `)}
+            </section>
+          `}
   `;
+}
+
+// BAĞIŞ TESLİMAT SAYFASI
+export function donationPage({ user, donation: d }) {
+  const owner = Number(user.id) === Number(d.owner_id);
+  const claimant = Number(user.id) === Number(d.claimant_id);
+  let step = '';
+  if (d.status === 'active' && owner && !d.owner_dropped_at) {
+    step = html`<p>Kitabı belirtilen kutuya bırak.</p>
+      <p class="wanted">📍 Bina: ${d.box_location} · 📦 Kutu: ${d.box_name}</p>
+      ${button(user, `/bagis/${d.id}/biraktim`, 'Kitabı kutuya bıraktım')}`;
+  } else if (d.status === 'active' && !d.owner_dropped_at) {
+    step = html`Bağışı yapan kişinin kitabı kutuya bırakması bekleniyor.`;
+  } else if (d.status === 'active' && claimant && !d.claimant_picked_at) {
+    step = html`<p>Kitap kutuda. Teslim alabilirsin.</p>
+      <p class="wanted">📍 Bina: ${d.box_location} · 📦 Kutu: ${d.box_name}</p>
+      ${button(user, `/bagis/${d.id}/aldim`, 'Kitabı teslim aldım')}`;
+  } else if (d.status === 'active') {
+    step = html`Kitap teslim alındı olarak işaretlendiğinde işlem tamamlanacak.`;
+  }
+  return html`
+    <h1>Bağış #${d.id} ${badge(d.status)}</h1>
+    <section class="narrow">
+      <h2>${d.title}</h2><p>${d.author} · ${d.condition}</p>
+      <p>Bağışı yapan: ${d.owner_name}</p><p>Bağışı talep eden: ${d.claimant_name}</p>
+      <section class="step"><h2>Bağış teslimat adımı</h2>${step}</section>
+      ${d.status === 'problem' ? html`<p class="alert error">${d.problem_note}</p>` : ''}
+      ${d.status === 'active' ? html`<details><summary>Sorun bildir</summary>
+        ${form(user, `/bagis/${d.id}/sorun`, html`${area('Sorun açıklaması','note',{},500)}<button class="danger">Yöneticiye bildir</button>`)}</details>` : ''}
+    </section>`;
 }
 
 // HESABIM SAYFASI
@@ -549,7 +673,8 @@ export function accountPage({
   user,
   swaps,
   listings,
-  offers
+  offers,
+  donations = []
 }) {
   return html`
     <h1>Merhaba, ${user.name}</h1>
@@ -571,6 +696,14 @@ export function accountPage({
     ` : html`
       <p class="empty">Henüz takasın yok.</p>
     `}
+
+    <h2>Bağış işlemlerin</h2>
+    ${donations.length ? html`<ul class="list">
+      ${donations.map((d) => html`<li>
+        <a href="/bagis/${d.id}">${d.title}</a> · ${d.owner_id === user.id ? 'Bağışçı' : 'Talep eden'}
+        ${badge(d.status)}
+      </li>`)}
+    </ul>` : html`<p class="empty">Henüz bağış işlemin yok.</p>`}
 
     <h2>İlanların</h2>
 
@@ -825,6 +958,7 @@ export function swapPage({ user, swap: s }) {
 export function adminPage({
   user,
   swaps,
+  donations = [],
   boxes,
   users
 }) {
@@ -905,6 +1039,21 @@ export function adminPage({
     ` : html`
       <p class="empty">Açık takas yok.</p>
     `}
+
+    <h2>Bağış işlemleri</h2>
+    ${donations.length ? html`<ul class="list">
+      ${donations.map((d) => html`<li>
+        <div><strong>${d.title}</strong> · ${d.owner_name} → ${d.claimant_name}
+          <p class="muted">${d.box_location} / ${d.box_name} · ${d.status}</p>
+          ${d.problem_note || ''}
+        </div>
+        <div class="actions">
+          ${form(user, `/yonetim/bagis/${d.id}`, html`<input type="hidden" name="action" value="complete"><button class="secondary">Tamamlandı</button>`,'inline')}
+          ${form(user, `/yonetim/bagis/${d.id}`, html`<input type="hidden" name="action" value="cancel"><button class="danger">İptal</button>`,'inline')}
+          ${d.status === 'problem' ? form(user, `/yonetim/bagis/${d.id}`, html`<input type="hidden" name="action" value="resume"><button>Devam ettir</button>`,'inline') : ''}
+        </div>
+      </li>`)}
+    </ul>` : html`<p class="empty">Açık bağış işlemi yok.</p>`}
 
     <h2>Kutular</h2>
 

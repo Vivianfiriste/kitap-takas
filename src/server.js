@@ -16,6 +16,8 @@ const NOTICES = {
   kayit: 'Hesabın oluşturuldu.',
   ilan: 'İlanın yayınlandı.',
   teklif: 'Teklifin gönderildi.',
+  bagis: 'Bağış talebin alındı. Teslimat bilgilerin hazır.',
+  dil: 'Dil tercihin kaydedildi.',
   kabul: 'Teklif kabul edildi. Kutular ayrıldı.',
   tamam: 'İşlem kaydedildi.',
   sifre: 'Şifren değişti. Yeni şifrenle giriş yap.',
@@ -215,6 +217,10 @@ export function createApp(db) {
       [c.id, isOwner ? 1 : 0, uid]
     );
 
+    const donation = listing.listing_type === 'donation'
+      ? await first(db, 'SELECT id FROM donation_claims WHERE listing_id = ? AND status != \'cancelled\'', [c.id])
+      : null;
+
     const swap = await first(
       db,
       `SELECT s.id
@@ -233,6 +239,7 @@ export function createApp(db) {
         listing,
         offers,
         swapId: swap?.id,
+        donationId: donation?.id,
         v: c.form
       })
     );
@@ -249,6 +256,35 @@ export function createApp(db) {
     await t.createOffer(db, c.user, c.id, c.form);
     c.redirect(`/ilan/${c.id}?m=teklif`);
   }, 'user');
+
+  post('/ilan/:id/bagis-talep', async (c) => {
+    limit(`bagis:${c.user.id}`, 20, 3600000);
+    const donationId = await t.claimDonation(db, c.user, c.id, c.form.building);
+    c.redirect(`/bagis/${donationId}?m=bagis`);
+  }, 'user');
+
+  post('/dil', async (c) => {
+    const language = String(c.form.language || '');
+    if (!['tr', 'en'].includes(language)) throw new t.UserError('Geçersiz dil seçimi.');
+    if (c.user) await auth.changeLanguage(db, c.user.id, language);
+    c.redirect(c.form.next || '/', `site_lang=${language}; Path=/; SameSite=Lax; Max-Age=31536000${PRODUCTION ? '; Secure' : ''}`);
+  }, 'public');
+
+  get('/bagis/:id', async (c) => {
+    const donation = await t.getDonation(db, c.user, c.id);
+    c.page(`Bağış #${c.id}`, view.donationPage({ user: c.user, donation }));
+  }, 'user');
+
+  for (const [path, action] of [
+    ['biraktim', t.markDonationDropped],
+    ['aldim', t.markDonationPicked],
+    ['sorun', t.reportDonationProblem]
+  ]) {
+    post(`/bagis/:id/${path}`, async (c) => {
+      await action(db, c.user, c.id, c.form.note);
+      c.redirect(`/bagis/${c.id}?m=tamam`);
+    }, 'user');
+  }
 
   // Teklif işlemleri
   post('/teklif/:id/kabul', async (c) => {
@@ -292,6 +328,7 @@ export function createApp(db) {
   // Hesabım
   get('/hesabim', async (c) => {
     const swaps = await t.userSwaps(db, c.user.id);
+    const donations = await t.userDonations(db, c.user.id);
 
     const listings = await rows(
       db,
@@ -323,7 +360,8 @@ export function createApp(db) {
         user: c.user,
         swaps,
         listings,
-        offers
+        offers,
+        donations
       })
     );
   }, 'user');
@@ -338,6 +376,7 @@ export function createApp(db) {
   // Yönetim paneli
   get('/yonetim', async (c) => {
     const swaps = await t.openSwaps(db);
+    const donations = await t.openDonations(db);
     const boxes = await rows(db, 'SELECT * FROM boxes ORDER BY id');
     const users = await rows(
       db,
@@ -351,6 +390,7 @@ export function createApp(db) {
       view.adminPage({
         user: c.user,
         swaps,
+        donations,
         boxes,
         users
       })
@@ -359,6 +399,11 @@ export function createApp(db) {
 
   post('/yonetim/takas/:id', async (c) => {
     await t.adminResolve(db, c.user, c.id, c.form.action);
+    c.redirect('/yonetim?m=tamam');
+  }, 'admin');
+
+  post('/yonetim/bagis/:id', async (c) => {
+    await t.adminResolveDonation(db, c.user, c.id, c.form.action);
     c.redirect('/yonetim?m=tamam');
   }, 'admin');
 
@@ -375,7 +420,7 @@ export function createApp(db) {
   return createServer(async (req, res) => {
     res.setHeader(
       'Content-Security-Policy',
-      "default-src 'none'; style-src 'self'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
+      "default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
     );
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'same-origin');
@@ -393,18 +438,24 @@ export function createApp(db) {
       });
 
       res.end(
-        view.layout({
+        String(view.layout({
           title,
           user: c?.user,
+          lang: c?.lang,
           body,
           error,
           notice: error ? '' : NOTICES[c?.query.get('m')]
-        })
+        }))
       );
     };
 
     try {
       const url = new URL(`http://localhost${req.url}`);
+
+      if (url.pathname === '/app.js') {
+        res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'public, max-age=3600' });
+        return res.end(readFileSync(new URL('../public/app.js', import.meta.url)));
+      }
 
       if (url.pathname === '/style.css') {
         res.writeHead(200, {
@@ -432,6 +483,7 @@ export function createApp(db) {
         query: url.searchParams,
         form: {},
         user: await auth.userFromToken(db, token),
+        lang: /(?:^|;\s*)site_lang=(tr|en)/.exec(req.headers.cookie ?? '')?.[1],
         ip: forwarded || req.socket.remoteAddress,
 
         page: (title, body) => sendPage(200, title, body),

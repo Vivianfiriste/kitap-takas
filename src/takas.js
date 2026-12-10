@@ -70,22 +70,47 @@ function bookFields(f) {
 }
 
 // İlan oluşturma
+
+// İlan oluşturma
 export async function createListing(db, user, f) {
+
+  // Zorunlu ilan ve devir onayı
+  need(
+    f.listing_consent === '1',
+    'İlanı yayınlamak için kitap paylaşım ve devir koşullarını kabul etmelisin.'
+  );
+
+  const listingType = f.donation_confirmed === '1'
+    ? 'donation'
+    : 'exchange';
+
+  const category = String(f.book_category ?? 'reading');
+
+  need(
+    ['reading', 'other'].includes(category),
+    'Geçerli bir kitap türü seçin.'
+  );
+
   const r = await execute(
     db,
     `INSERT INTO listings
-      (owner_id, title, author, condition, description, wanted)
-     VALUES (?, ?, ?, ?, ?, ?)`,
+      (owner_id, title, author, condition, description, wanted, listing_type, book_category)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       user.id,
       ...bookFields(f),
       text(f.description, 'Açıklama', 1000, false),
-      text(f.wanted, 'İstediğin kitaplar', 300, false)
+      listingType === 'exchange'
+        ? text(f.wanted, 'İstediğin kitaplar', 300, false)
+        : '',
+      listingType,
+      category
     ]
   );
 
   return Number(r.lastInsertRowid);
 }
+
 
 // İlan bilgisi
 export async function getListing(db, id) {
@@ -147,6 +172,7 @@ export async function createOffer(db, user, listingId, f) {
       l.status === 'open',
       'Bu ilan artık teklife açık değil.'
     );
+    need(l.listing_type !== 'donation', 'Bağış ilanlarına takas teklifi gönderilemez.');
 
     need(
       Number(l.owner_id) !== Number(user.id),
@@ -278,6 +304,10 @@ export async function freeBoxes(db, building = null) {
            AND s.owner_picked_at IS NULL
          )
        )
+     )
+     AND NOT EXISTS (
+       SELECT 1 FROM donation_claims d
+       WHERE d.box_id = b.id AND d.status IN ('active','problem')
      )
 
      ORDER BY b.id`,
@@ -657,6 +687,21 @@ export async function setBanned(db, admin, userId, banned) {
        WHERE status = 'open' AND owner_id = ?`,
       [userId]
     );
+
+    const affectedDonations = await query(
+      tx,
+      `SELECT d.id, d.listing_id, d.owner_dropped_at, l.owner_id, d.claimant_id
+       FROM donation_claims d JOIN listings l ON l.id = d.listing_id
+       WHERE d.status IN ('active','problem')
+         AND (l.owner_id = ? OR d.claimant_id = ?)`,
+      [userId, userId]
+    );
+    for (const d of affectedDonations) {
+      await execute(tx, `UPDATE donation_claims SET status = 'cancelled' WHERE id = ?`, [d.id]);
+      const nextStatus = Number(d.owner_id) === Number(userId) || d.owner_dropped_at
+        ? 'cancelled' : 'open';
+      await execute(tx, `UPDATE listings SET status = ? WHERE id = ?`, [nextStatus, d.listing_id]);
+    }
   });
 }
 
@@ -696,3 +741,123 @@ export async function saveBox(db, admin, f) {
   }
 }
 
+
+
+// Bağış talebi: ilk başarılı transaction kitabı rezerve eder.
+export async function claimDonation(db, user, listingId, building) {
+  need(BUILDINGS.includes(building), 'Lütfen geçerli bir teslimat binası seç.');
+
+  return transaction(db, async (tx) => {
+    const l = await getListing(tx, listingId);
+    need(l, 'İlan bulunamadı.', 404);
+    need(l.listing_type === 'donation', 'Bu ilan bağış ilanı değil.');
+    need(l.status === 'open', 'Bu bağış başka bir kullanıcı tarafından talep edildi.');
+    need(Number(l.owner_id) !== Number(user.id), 'Kendi bağışını talep edemezsin.');
+
+    const owner = await query(tx, 'SELECT is_banned FROM users WHERE id = ?', [l.owner_id]);
+    need(!owner[0]?.is_banned, 'İlan sahibi hesabı engellenmiş.');
+
+    const boxes = await freeBoxes(tx, building);
+    need(boxes.length >= 1, `${building} binasında şu anda boş kutu yok.`);
+
+    const reserved = await execute(
+      tx,
+      `UPDATE listings SET status = 'reserved'
+       WHERE id = ? AND status = 'open' AND listing_type = 'donation'`,
+      [listingId]
+    );
+    need(Number(reserved.rowsAffected) === 1, 'Bu bağış başka bir kullanıcı tarafından talep edildi.');
+
+    const r = await execute(
+      tx,
+      `INSERT INTO donation_claims (listing_id, claimant_id, box_id)
+       VALUES (?, ?, ?)`,
+      [listingId, user.id, boxes[0].id]
+    );
+    return Number(r.lastInsertRowid);
+  });
+}
+
+const DONATION_SQL = `
+  SELECT d.*, l.owner_id, l.title, l.author, l.condition,
+    owner.name owner_name, owner.email owner_email,
+    claimant.name claimant_name, claimant.email claimant_email,
+    b.name box_name, b.location box_location
+  FROM donation_claims d
+  JOIN listings l ON l.id = d.listing_id
+  JOIN users owner ON owner.id = l.owner_id
+  JOIN users claimant ON claimant.id = d.claimant_id
+  JOIN boxes b ON b.id = d.box_id
+`;
+
+export async function getDonation(db, user, id) {
+  const rows = await query(db, `${DONATION_SQL} WHERE d.id = ?`, [id]);
+  const d = rows[0] ?? null;
+  need(d && (user.is_admin || Number(d.owner_id) === Number(user.id) ||
+    Number(d.claimant_id) === Number(user.id)), 'Bağış işlemi bulunamadı.', 404);
+  return d;
+}
+
+export async function userDonations(db, userId) {
+  return query(db, `${DONATION_SQL}
+    WHERE d.claimant_id = ? OR d.listing_id IN
+      (SELECT id FROM listings WHERE owner_id = ?)
+    ORDER BY d.id DESC`, [userId, userId]);
+}
+
+export async function openDonations(db) {
+  return query(db, `${DONATION_SQL}
+    WHERE d.status IN ('active','problem') ORDER BY d.id DESC`);
+}
+
+export async function markDonationDropped(db, user, id) {
+  await transaction(db, async (tx) => {
+    const d = await getDonation(tx, user, id);
+    need(d.status === 'active', 'Bu bağış işlemi aktif değil.');
+    need(Number(d.owner_id) === Number(user.id), 'Yalnızca bağışı yapan kişi kitabı bırakabilir.');
+    need(!d.owner_dropped_at, 'Kitabın bırakıldığı zaten bildirildi.');
+    await execute(tx, `UPDATE donation_claims SET owner_dropped_at = datetime('now') WHERE id = ?`, [id]);
+  });
+}
+
+export async function markDonationPicked(db, user, id) {
+  await transaction(db, async (tx) => {
+    const d = await getDonation(tx, user, id);
+    need(d.status === 'active', 'Bu bağış işlemi aktif değil.');
+    need(Number(d.claimant_id) === Number(user.id), 'Yalnızca talep eden kişi kitabı teslim alabilir.');
+    need(d.owner_dropped_at, 'Bağış yapan kişi kitabı kutuya bırakmadan teslim alınamaz.');
+    need(!d.claimant_picked_at, 'Kitabı aldığını zaten bildirdin.');
+    await execute(tx, `UPDATE donation_claims SET claimant_picked_at = datetime('now'), status = 'completed' WHERE id = ?`, [id]);
+    await execute(tx, `UPDATE listings SET status = 'completed' WHERE id = ?`, [d.listing_id]);
+  });
+}
+
+export async function reportDonationProblem(db, user, id, note) {
+  await transaction(db, async (tx) => {
+    const d = await getDonation(tx, user, id);
+    need(d.status === 'active', 'Bu bağış işlemi aktif değil.');
+    await execute(tx, `UPDATE donation_claims SET status = 'problem', problem_note = ? WHERE id = ?`,
+      [`${user.name}: ${text(note, 'Sorun açıklaması', 500)}`, id]);
+  });
+}
+
+export async function adminResolveDonation(db, admin, id, action) {
+  need(admin.is_admin, 'Yetkin yok.', 403);
+  await transaction(db, async (tx) => {
+    const d = await getDonation(tx, admin, id);
+    need(['active','problem'].includes(d.status), 'Bu bağış işlemi zaten kapatılmış.');
+    if (action === 'complete') {
+      await execute(tx, `UPDATE donation_claims SET status = 'completed' WHERE id = ?`, [id]);
+      await execute(tx, `UPDATE listings SET status = 'completed' WHERE id = ?`, [d.listing_id]);
+    } else if (action === 'cancel') {
+      await execute(tx, `UPDATE donation_claims SET status = 'cancelled' WHERE id = ?`, [id]);
+      await execute(tx, `UPDATE listings SET status = ? WHERE id = ?`,
+        [d.owner_dropped_at ? 'cancelled' : 'open', d.listing_id]);
+    } else if (action === 'resume') {
+      need(d.status === 'problem', 'Bu bağışta açık bir sorun yok.');
+      await execute(tx, `UPDATE donation_claims SET status = 'active', problem_note = NULL WHERE id = ?`, [id]);
+    } else {
+      need(false, 'Geçersiz işlem.');
+    }
+  });
+}

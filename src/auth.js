@@ -136,6 +136,7 @@ export async function userFromToken(db, token) {
         u.name,
         u.email,
         u.is_admin,
+        u.language_preference,
         s.csrf
       FROM sessions s
       JOIN users u ON u.id = s.user_id
@@ -185,5 +186,19 @@ export async function changePassword(db, userId, f) {
   await db.execute({
     sql: 'DELETE FROM sessions WHERE user_id = ?',
     args: [userId]
+  });
+}
+export async function changeLanguage(db, userId, language) {
+  if (!['tr', 'en'].includes(language)) {
+    throw new UserError('Geçersiz dil seçimi.');
+  }
+
+  await db.execute({
+    sql: `
+      UPDATE users
+      SET language_preference = ?
+      WHERE id = ?
+    `,
+    args: [language, userId]
   });
 }

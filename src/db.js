@@ -24,6 +24,8 @@ CREATE TABLE IF NOT EXISTS users (
   password_hash TEXT NOT NULL,
   is_admin INTEGER NOT NULL DEFAULT 0,
   is_banned INTEGER NOT NULL DEFAULT 0,
+  language_preference TEXT NOT NULL DEFAULT 'tr'
+    CHECK (language_preference IN ('tr','en')),
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
@@ -44,6 +46,10 @@ CREATE TABLE IF NOT EXISTS listings (
   wanted TEXT NOT NULL DEFAULT '',
   status TEXT NOT NULL DEFAULT 'open'
     CHECK (status IN ('open','reserved','completed','cancelled')),
+  listing_type TEXT NOT NULL DEFAULT 'exchange'
+    CHECK (listing_type IN ('exchange','donation')),
+  book_category TEXT NOT NULL DEFAULT 'reading'
+    CHECK (book_category IN ('reading','other')),
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
@@ -90,33 +96,82 @@ CREATE TABLE IF NOT EXISTS swaps (
   problem_note TEXT,
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
+
+CREATE TABLE IF NOT EXISTS donation_claims (
+  id INTEGER PRIMARY KEY,
+  listing_id INTEGER NOT NULL REFERENCES listings(id),
+  claimant_id INTEGER NOT NULL REFERENCES users(id),
+  box_id INTEGER NOT NULL REFERENCES boxes(id),
+  status TEXT NOT NULL DEFAULT 'active'
+    CHECK (status IN ('active','problem','completed','cancelled')),
+  owner_dropped_at TEXT,
+  claimant_picked_at TEXT,
+  problem_note TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS one_active_donation_claim
+ON donation_claims(listing_id)
+WHERE status IN ('active','problem','completed');
 `;
 
 // Mevcut veritabanını veri kaybetmeden güncelle
+// Mevcut veritabanını veri kaybetmeden güncelle
 async function migrateDb(db) {
   await transaction(db, async (tx) => {
-    const result = await tx.execute(
-      'PRAGMA table_info(offers)'
-    );
 
-    const hasBuilding = result.rows.some(
-      (column) => column.name === 'building'
-    );
-
-    // Bina sütunu yoksa oluştur
-    if (!hasBuilding) {
-      await tx.execute(`
-        ALTER TABLE offers
-        ADD COLUMN building TEXT
-        CHECK (
-          building IN ('Ambar','Fabrika','Lab','Çelik')
-        )
-      `);
-
-      console.log(
-        'Veritabanına bina seçimi özelliği eklendi.'
+    // Tabloya sütun eklenmiş mi kontrol et
+    async function addColumnIfMissing(table, column, sql) {
+      const result = await tx.execute(
+        `PRAGMA table_info(${table})`
       );
+
+      const exists = result.rows.some(
+        (row) => row.name === column
+      );
+
+      if (!exists) {
+        await tx.execute(sql);
+        console.log(`${table} tablosuna ${column} eklendi.`);
+      }
     }
+
+    // Kullanıcı dil tercihi
+    await addColumnIfMissing(
+      'users',
+      'language_preference',
+      `ALTER TABLE users
+       ADD COLUMN language_preference TEXT NOT NULL DEFAULT 'tr'
+       CHECK (language_preference IN ('tr','en'))`
+    );
+
+    // İlan türü
+    await addColumnIfMissing(
+      'listings',
+      'listing_type',
+      `ALTER TABLE listings
+       ADD COLUMN listing_type TEXT NOT NULL DEFAULT 'exchange'
+       CHECK (listing_type IN ('exchange','donation'))`
+    );
+
+    // Kitap kategorisi
+    await addColumnIfMissing(
+      'listings',
+      'book_category',
+      `ALTER TABLE listings
+       ADD COLUMN book_category TEXT NOT NULL DEFAULT 'reading'
+       CHECK (book_category IN ('reading','other'))`
+    );
+
+    // Mevcut bina sütunu kontrolü
+    await addColumnIfMissing(
+      'offers',
+      'building',
+      `ALTER TABLE offers
+       ADD COLUMN building TEXT
+       CHECK (building IN ('Ambar','Fabrika','Lab','Çelik'))`
+    );
+
   });
 }
 
