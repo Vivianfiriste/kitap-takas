@@ -89,6 +89,24 @@ const badge = (s) =>
 // GENEL SAYFA TASARIMI
 
 const TRANSLATIONS = {
+  'Nasıl Çalışır?':'How it works',
+  'İlan açma':'Creating a listing',
+  'Hesap oluşturup kitabınız için takas veya bağış ilanı açabilirsiniz.':'Create an account, then list your book for exchange or donation.',
+  'Takas nasıl yapılır?':'How does an exchange work?',
+  'Bir ilana, kendi kitabınız ve teslimat binasıyla teklif verirsiniz.':'Make an offer on a listing with your book and a drop-off building.',
+  'İlan sahibi teklifi 3 gün içinde kabul eder ya da reddeder. Yanıt gelmezse teklif iptal olur.':'The listing owner accepts or rejects the offer within 3 days. With no response, the offer is cancelled.',
+  'Kabul edilirse seçilen binada iki kutu ayrılır.':'If accepted, two boxes are reserved in the selected building.',
+  'İki taraf da kendi kitabını belirtilen kutuya bırakır.':'Both users drop their own book in the assigned box.',
+  'İki kitap da bırakılınca taraflar birbirlerinin kitabını teslim alır.':'Once both books are in, each user collects the other book.',
+  'Bağış nasıl yapılır?':'How does a donation work?',
+  'Talep eden kişi teslimat binasını seçer. Bağışçı kitabı kutuya bırakır, talep eden de teslim alır.':'The claimer selects a building. The donor drops the book in a box and the claimer collects it.',
+  'Sorun yaşarsanız':'If something goes wrong',
+  'Takas veya bağış sayfasındaki "Sorun bildir" bölümünden yöneticiye ulaşabilirsiniz.':'You can contact an administrator from the Report a problem section on the exchange or donation page.',
+  'Takas teklifi nasıl işler?':'How do exchange offers work?',
+  'İlana, takas etmek istediğiniz bir kitapla teklif verirsiniz.':'You make an offer on a listing with a book you want to exchange.',
+  'İlan sahibinin teklifi 3 gün içinde kabul etmesi ya da reddetmesi gerekir.':'The listing owner must accept or reject the offer within 3 days.',
+  'Teklif kabul edilirse takas süreci başlar.':'If the offer is accepted, the exchange process begins.',
+  '3 gün içinde yanıt verilmezse teklif otomatik olarak iptal olur.':'If there is no response within 3 days, the offer is cancelled automatically.',
   'İlanlar':'Listings','İlan aç':'Create listing','Hesabım':'My account','Yönetim':'Admin',
   'Çıkış':'Log out','Giriş':'Log in','Kayıt ol':'Sign up','Abdullah Gül Üniversitesi öğrencileri için kitap takası.':'Book exchange for Abdullah Gül University students.',
   'Üniversitenin resmî uygulaması değildir.':'This is not an official university application.',
@@ -188,6 +206,7 @@ export function layout({ title, user, lang: cookieLang, body, error, notice }) {
           <a class="brand" href="/">Kitap<b>Takas</b></a>
           <nav>
             <a href="/">İlanlar</a>
+            <a href="/nasil-calisir">Nasıl Çalışır?</a>
             ${user ? html`
               <a href="/ilan/yeni">İlan aç</a>
               <a href="/hesabim">Hesabım</a>
@@ -537,6 +556,17 @@ export function listingPage({
         : ''}
     </article>
 
+    ${l.listing_type !== 'donation' && l.status === 'open' ? html`
+      <section class="step">
+        <h2>Takas teklifi nasıl işler?</h2>
+        <ol>
+          <li>İlana, takas etmek istediğiniz bir kitapla teklif verirsiniz.</li>
+          <li>İlan sahibinin teklifi 3 gün içinde kabul etmesi ya da reddetmesi gerekir.</li>
+          <li>Teklif kabul edilirse takas süreci başlar.</li>
+          <li>3 gün içinde yanıt verilmezse teklif otomatik olarak iptal olur.</li>
+        </ol>
+      </section>
+    ` : ''}
     ${offers.length ? html`
       <h2>${mine ? 'Gelen teklifler' : 'Tekliflerin'}</h2>
 
@@ -1168,4 +1198,35 @@ export const messagePage = (message) => html`
   <p>
     <a href="/">Ana sayfaya dön</a>
   </p>
+`;
+
+// NASIL ÇALIŞIR SAYFASI
+export const howItWorksPage = () => html`
+  <h1>Nasıl Çalışır?</h1>
+
+  <section class="step">
+    <h2>İlan açma</h2>
+    <p>Hesap oluşturup kitabınız için takas veya bağış ilanı açabilirsiniz.</p>
+  </section>
+
+  <section class="step">
+    <h2>Takas nasıl yapılır?</h2>
+    <ol>
+      <li>Bir ilana, kendi kitabınız ve teslimat binasıyla teklif verirsiniz.</li>
+      <li>İlan sahibi teklifi 3 gün içinde kabul eder ya da reddeder. Yanıt gelmezse teklif iptal olur.</li>
+      <li>Kabul edilirse seçilen binada iki kutu ayrılır.</li>
+      <li>İki taraf da kendi kitabını belirtilen kutuya bırakır.</li>
+      <li>İki kitap da bırakılınca taraflar birbirlerinin kitabını teslim alır.</li>
+    </ol>
+  </section>
+
+  <section class="step">
+    <h2>Bağış nasıl yapılır?</h2>
+    <p>Talep eden kişi teslimat binasını seçer. Bağışçı kitabı kutuya bırakır, talep eden de teslim alır.</p>
+  </section>
+
+  <section class="step">
+    <h2>Sorun yaşarsanız</h2>
+    <p>Takas veya bağış sayfasındaki "Sorun bildir" bölümünden yöneticiye ulaşabilirsiniz.</p>
+  </section>
 `;

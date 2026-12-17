@@ -1,3 +1,4 @@
+
 {
   "name": "kitap-takas",
   "version": "1.0.0",
@@ -8,9 +9,9 @@
     "node": ">=22.13"
   },
   "scripts": {
-    "start": "node src/server.js",
-    "yonetim": "node src/yonetim.js",
-    "test": "node --test test/app.test.js"
+    "start": "node --env-file=.env src/server.js",
+    "yonetim": "node --env-file=.env src/yonetim.js",
+    "test": "node --env-file=.env --test test/app.test.js"
   },
   "dependencies": {
     "@libsql/client": "^0.18.0"

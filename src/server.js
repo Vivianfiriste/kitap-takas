@@ -146,6 +146,11 @@ export function createApp(db) {
     );
   });
 
+  // Nasıl çalışır
+  get('/nasil-calisir', (c) =>
+    c.page('Nasıl Çalışır?', view.howItWorksPage())
+  );
+
   // Kayıt ve giriş
   get('/kayit', (c) =>
     c.page('Kayıt ol', view.registerPage(c.form))
@@ -464,6 +469,9 @@ export function createApp(db) {
         });
         return res.end(CSS);
       }
+
+      // Süresi dolan teklifler, sayfa veya işlem çalışmadan önce iptal edilir.
+      await t.expireOffers(db);
 
       const method = req.method === 'HEAD' ? 'GET' : req.method;
       const route = routes.find(

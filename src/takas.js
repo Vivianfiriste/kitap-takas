@@ -153,6 +153,17 @@ export async function cancelListing(db, user, id) {
   });
 }
 
+// 3 gün içinde yanıtlanmayan teklifleri iptal et
+// created_at ve datetime('now') UTC olarak tutulur.
+export async function expireOffers(db) {
+  await execute(
+    db,
+    `UPDATE offers SET status = 'cancelled'
+     WHERE status = 'pending'
+     AND created_at <= datetime('now', '-3 days')`
+  );
+}
+
 // Teklif oluşturma
 
 export async function createOffer(db, user, listingId, f) {
